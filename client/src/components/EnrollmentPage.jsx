@@ -2,7 +2,7 @@ import React from "react";
 import VerticalNavBar from "./widgets/VerticalNavBar";
 import EnrollmentWidget from "./widgets/EnrollmentWidget";
 import QRWidget from "./widgets/QRWidget";
-import { useLocation, Navigate } from "react-router-dom";
+import { Navigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 
 
