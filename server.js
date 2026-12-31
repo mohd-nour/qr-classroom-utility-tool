@@ -59,7 +59,7 @@ export function start({ port = 4200, data = path.join(HERE, 'data'), publicUrl =
   const roller = setInterval(() => { const t = now(); for (const [id, room] of rooms) if (room.live && walls.get(id).size && t - room.rolledAt >= room.codeMs - 50) { room.roll(t); show(id); } }, 250);
 
   // Counts tries from one address, so nobody can guess codes or fill the disk.
-  const tries = new Map(), over = (key, limit) => (tries.get(key)?.n ?? 0) >= limit, count1 = (key, ms) => { const e = tries.get(key); if (e) e.n++; else tries.set(key, { n: 1, until: now() + ms }); };
+  const tries = new Map(), tried = (key) => { const e = tries.get(key); return e && e.until > now() ? e : null; }, over = (key, limit) => (tried(key)?.n ?? 0) >= limit, count1 = (key, ms) => { const e = tried(key); if (e) e.n++; else tries.set(key, { n: 1, until: now() + ms }); };
   const sweep = setInterval(() => { const t = now(); for (const [k, e] of tries) if (e.until <= t) tries.delete(k); }, 5000);
   const from = (req) => { const ip = address(req); return ip.includes(':') && !ip.startsWith('::ffff:') ? ip.split(':').slice(0, 4).join(':') : ip; }; // one home or phone has a whole block of IPv6 addresses
   const address = (req) => (publicUrl && String(req.headers['x-forwarded-for'] ?? '').split(',').at(-1).trim()) || req.socket.remoteAddress || ''; // behind a proxy, the proxy names the visitor last

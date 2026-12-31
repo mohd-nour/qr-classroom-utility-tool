@@ -53,7 +53,7 @@ test('a laptop opens the link, types the code, and is remembered at the next cla
 test('guessing codes is stopped, and devices that have a name are not locked out', async (c) => {
   let shift = 0; const app = await run({ data: dir(), now: () => Date.now() + shift }); c.after(() => app.close()); const { base, wall, key } = await lesson(app), ana = browser(base), v = await ana.boot('/' + key()); await ana.go('/in', { do: 'claim', id: v.free[0][0] });
   const thief = browser(base); await thief.boot('/join'); const type = async (b, code) => (await b.go('/in', { do: 'code', code })).status; let last; for (let i = 0; i < 201; i++) last = await type(thief, 'ZZZZZZ'); assert.equal(last, 429); assert.equal(await type(thief, key()), 429); assert.equal((await browser(base).boot('/' + key())).busy, true); assert.equal(await type(ana, key()), 200);
-  shift = 61000; await wait(async () => await type(thief, 'ZZZZZZ') === 200, 'another try'); wall.close();
+  shift = 61000; assert.equal(await type(thief, 'ZZZZZZ'), 200); wall.close();
 });
 test('a link cannot quietly swap a teacher\'s classes for someone else\'s', async (c) => {
   const app = await run({ data: dir() }); c.after(() => app.close()); const { base, t, wall } = await lesson(app), other = '/t/' + 'b'.repeat(22), before = t.jar.teacher; let r = await t.go(other); assert.equal(r.status, 200); assert.match(await r.text(), /Keep my classes/); assert.equal(t.jar.teacher, before);
