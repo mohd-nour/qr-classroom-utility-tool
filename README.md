@@ -62,7 +62,7 @@ npx wrangler deploy
 Run the tests:
 
 ```
-node --test
+npm test
 ```
 
 ## Under the hood

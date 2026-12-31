@@ -26,6 +26,7 @@ async function teacher(base, send, store = {}) {
   t.start = async (names = ['Ana', 'Bo', 'Cy']) => { await api.make('EECE 330', names, 0); t.open(); await wait(() => ok.includes(true), 'the teacher'); return t; }; return t;
 }
 const join = async (t, base, i = 0, send) => { const p = browser(base, send), { view } = await p.boot(`/${t.id}/${t.key}`); assert.equal(view.s, 'who'); p.in = async (m) => (await p.go(`/live/${t.id}/in`, m)).json(); p.v = await p.in({ do: 'claim', id: view.free[i][0] }); return p; };
+const quiet = (hub) => wait(() => hub.empty && hub.beat === null, 'the class to stop'); // a class that is over must not keep running
 const server = async (c, o) => { if (process.env.TEST_URL) return { base: process.env.TEST_URL }; // the same tests against a copy that is already running
   const app = await start({ port: 0, quiet: true, ...o }); c.after(() => app.close()); return { app, base: `http://localhost:${app.port}` }; };
 const lesson = async (c, names, o) => { const { app, base } = await server(c, o), t = await (await teacher(base)).start(names); c.after(() => t.acts.some((a) => a.moved) || t.api.finish()); return { app, base, t }; };
@@ -37,10 +38,10 @@ async function whole(c, base, send) {
   t.api.finish(); await wait(() => line.last().over && line.ended, 'the goodbye'); assert.equal(line.last().s, 'closed'); assert.equal((await ana.boot('/' + id)).view.over, true); assert.equal('room' in t.store, false, 'the tab forgets the class');
 }
 const api = (t) => t.api.view();
-test('a whole class, from the first scan to the goodbye', async (c) => { const { base } = await server(c); await whole(c, base); });
+test('a whole class, from the first scan to the goodbye', async (c) => { const { app, base } = await server(c); await whole(c, base); if (app) for (const h of app.hubs.values()) await quiet(h); });
 test('the same class on the Cloudflare version', async (c) => {
   const rooms = new Map(), env = { ASSETS: { fetch: async (u) => { try { return new Response(fs.readFileSync(new URL('../web' + new URL(u).pathname, import.meta.url))); } catch { return new Response('', { status: 404 }); } } }, CLASSROOM: { idFromName: (n) => n, get: (n) => { if (!rooms.has(n)) rooms.set(n, new Classroom()); return rooms.get(n); } } };
-  await whole(c, 'https://class.example', (req) => { const cookie = req.headers.get('cookie'); return worker.fetch(new Request(req, { headers: { ...Object.fromEntries(req.headers), cookie } }), env); }); assert.equal(rooms.size, 1);
+  await whole(c, 'https://class.example', (req) => { const cookie = req.headers.get('cookie'); return worker.fetch(new Request(req, { headers: { ...Object.fromEntries(req.headers), cookie } }), env); }); assert.equal(rooms.size, 1); for (const r of rooms.values()) await quiet(r.hub);
 });
 test('reloading the teacher\'s tab loses nobody, and phones wait for it', async (c) => {
   const { base, t } = await lesson(c, undefined, { grace: 80, patience: 200 }), ana = await join(t, base), line = await ana.live(`/live/${t.id}/phone`); t.api.run({ do: 'ask', text: 'Ok?', options: ['Yes', 'No'], right: 0 }); await wait(() => line.last()?.s === 'ask'); await wait(() => t.store.room?.includes('"ask"'));
