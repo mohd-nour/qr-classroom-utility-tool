@@ -23,7 +23,7 @@ async function teacher(base, send, store = {}) {
   const key = '__tab' + ++tabs; globalThis[key] = world; const src = fs.readFileSync(new URL('../web/live.js', import.meta.url), 'utf8').replace("'./room.js'", JSON.stringify(new URL('../web/room.js', import.meta.url).href));
   const api = (await import('data:text/javascript,' + encodeURIComponent(`const { ${Object.keys(world).join(', ')} } = globalThis.${key};\n` + src))).default;
   let v = null; const acts = []; Object.defineProperties(t, Object.getOwnPropertyDescriptors({ b, api, store, lines, acts, ok, close() { t.hide(); t.shut = true; lines.at(-1).close(); }, get v() { return v; }, get id() { return api.link.split('/').at(-1); }, get key() { return api.view().key; }, open: () => api.open((x) => { if (x.act || x.moved) acts.push(x); else v = x; }, (x) => ok.push(x)) }));
-  t.start = async (names = ['Ana', 'Bo', 'Cy']) => { await api.make('EECE 330', names, 0); t.open(); await wait(() => ok.includes(true), 'the teacher'); return t; }; return t;
+  t.start = async (names = ['Ana', 'Bo', 'Cy']) => { await api.make('EECE 330', names, 0); t.open(); await wait(() => v && ok.includes(true), 'the teacher'); return t; }; return t;
 }
 const join = async (t, base, i = 0, send) => { const p = browser(base, send), { view } = await p.boot(`/${t.id}/${t.key}`); assert.equal(view.s, 'who'); p.in = async (m) => (await p.go(`/live/${t.id}/in`, m)).json(); p.v = await p.in({ do: 'claim', id: view.free[i][0] }); return p; };
 const quiet = (hub) => wait(() => hub.empty && hub.beat === null, 'the class to stop'); // a class that is over must not keep running
