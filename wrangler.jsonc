@@ -1,0 +1,10 @@
+// Settings for Cloudflare. "npx wrangler deploy" puts the app online.
+{
+  "name": "qr-classroom",
+  "main": "worker.js",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["enable_request_signal", "request_signal_passthrough"], // so a closed screen is noticed
+  "assets": { "directory": "./web", "binding": "ASSETS", "html_handling": "none" },
+  "durable_objects": { "bindings": [{ "name": "CLASSROOM", "class_name": "Classroom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Classroom"] }]
+}
