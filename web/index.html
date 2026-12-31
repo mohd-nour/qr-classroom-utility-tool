@@ -13,34 +13,22 @@
 
 <header class="top">
   <a class="brand" href="./"><img src="icon.svg" alt="">QR Classroom</a>
-  <p id="where"></p>
-  <button class="btn quiet" id="teacher">Use another computer</button>
   <button class="btn icon" data-snd aria-pressed="false" aria-label="Sound"></button>
 </header>
 
-<main class="page" id="home">
-  <ul class="cards" aria-label="Your classes"></ul>
-  <p id="now"><b></b><span></span></p>
-</main>
-
-<main class="page" id="edit">
+<main class="page" id="start">
   <form>
-    <h1></h1>
+    <h1>Start a class</h1>
     <label>Class name<input id="course" maxlength="24" autocomplete="off" placeholder="EECE 330"></label>
     <fieldset><legend>Hall colour</legend><div id="tints"></div></fieldset>
     <label class="tall"><span>Class list <b id="many"></b></span><textarea id="names" spellcheck="false" placeholder="One name per line. Paste the whole list at once."></textarea></label>
-    <div class="end"><button type="button" class="btn quiet bad" id="delete" hidden>Delete class</button><span class="gap"></span><button type="button" class="btn" data-back>Cancel</button><button class="btn dark" id="begin"></button></div>
+    <div class="end"><p>Nothing is saved. The class ends when you close this tab.</p><button class="btn dark" id="begin">Start class</button></div>
   </form>
   <figure><canvas id="preview"></canvas><figcaption></figcaption></figure>
 </main>
 
-<main class="page" id="records">
-  <div class="head"><button class="btn icon" data-back data-i="left" aria-label="Back to your classes"></button><div><h1></h1><p></p></div><a class="btn dark" id="csv" data-i="down">Download</a></div>
-  <div class="scroll"><table><thead></thead><tbody></tbody></table></div>
-</main>
-
 <aside class="panel" aria-label="Class controls">
-  <header><button class="btn icon" id="leave" data-i="left" aria-label="All classes"></button><h2 id="title"></h2><button class="btn icon" data-snd aria-pressed="false" aria-label="Sound"></button><button class="btn icon" id="full" data-i="full" aria-label="Full screen"></button></header>
+  <header><button class="btn icon" id="leave" data-i="left" aria-label="End class"></button><h2 id="title"></h2><button class="btn icon" data-snd aria-pressed="false" aria-label="Sound"></button><button class="btn icon" id="full" data-i="full" aria-label="Full screen"></button></header>
 
   <section id="join"><div class="seg" id="by"><button data-by="code" data-i="code">QR code</button><button data-by="link" data-i="link">Link</button></div><canvas id="qr" role="img" aria-label="The code to scan"></canvas>
     <div id="link" hidden><p>Open this link</p><b id="url"></b><button class="btn" id="copy" data-i="copy">Copy link</button><p>Then type this code</p><b id="letters"></b><div class="tick"><i></i></div></div><p class="count"><b></b><span></span></p><div class="meter"><i></i></div><ul id="late"></ul></section>
@@ -49,7 +37,7 @@
 
   <section id="shot" hidden><h3>Class photo</h3><p class="count"><b></b><span></span></p><div class="meter"><i></i></div><h4></h4><ul class="faces"></ul></section>
 
-  <section id="list" hidden><h3 aria-live="polite"></h3><p>No phone or laptop today? Tap a name to change it.</p><ul class="faces"></ul></section>
+  <section id="list" hidden><h3 aria-live="polite"></h3><p>No phone or laptop today? Tap a name to change it.</p><ul class="faces"></ul><form id="newname"><input maxlength="40" autocomplete="off" placeholder="Add a missing name" aria-label="Add a missing name"><button class="btn">Add</button></form></section>
 
   <form id="question" hidden>
     <h3>Ask the class</h3>

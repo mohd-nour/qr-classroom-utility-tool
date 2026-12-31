@@ -135,10 +135,10 @@ function show(v) {
   const byHand = v.by === 'link' || !demo && desk; document.body.classList.toggle('typing', byHand);
   if (v.s === 'scan' || v.s === 'late') {
     $('#sh').textContent = v.busy ? 'Too many tries' : v.wrong ? 'That code didn’t work' : v.s === 'late' ? 'That code has changed' : byHand ? 'Type the code on the board' : 'Scan the code on the wall';
-    $('#sn').textContent = v.busy ? 'Wait a minute, then try again.' : v.s === 'late' ? `${byHand ? 'Type' : 'Scan'} the one showing now, or wait for your teacher to let you in.` : v.wrong ? 'Type the one showing now.' : byHand ? 'Six letters and numbers. Your teacher’s screen shows it.' : demo ? 'This is a student’s phone. Try it.' : 'Open your phone’s camera and point it at the code.';
+    $('#sn').textContent = v.busy ? 'Wait a minute, then try again.' : v.s === 'late' ? `${byHand ? 'Type' : 'Scan'} the one showing now, or wait for your teacher to let you in.` : v.wrong ? `${byHand ? 'Type' : 'Scan'} the one showing now.` : byHand ? 'Six letters and numbers. Your teacher’s screen shows it.' : demo ? 'This is a student’s phone. Try it.' : 'Open your phone’s camera and point it at the code.';
     $('#scan').hidden = !demo || byHand; if (fresh || v.wrong || v.busy) { $('#code').value = ''; if (byHand && !demo) setTimeout(() => $('#code').focus(), 260); } $('#code').disabled = false;
   }
-  if (v.s === 'closed') { $('#wh').textContent = 'No class right now'; $('#wn').textContent = 'Keep this page open. When class starts, you can join from here.'; }
+  if (v.s === 'closed') { $('#wh').textContent = v.over ? 'Class is over' : 'Waiting for your teacher'; $('#wn').textContent = v.over ? 'You can close this page.' : 'Keep this page open. It carries on when the teacher’s screen is back.'; }
   if (v.s === 'who') {
     const left = new Map(v.free), rows = $('#names');
     if (fresh) { rows.replaceChildren(); $('#find').value = ''; $('#find').hidden = left.size < 13; } for (const b of [...rows.children]) if (!left.delete(+b.dataset.i)) b.remove(); // rows stay put, so the list does not jump under a finger
@@ -160,32 +160,33 @@ function show(v) {
 }
 
 /* ---- talking to the class ----
-   Choices are kept on the phone until the server has them, so a dead spot costs nothing. Only the newest of each kind matters. */
+   Choices are kept on the phone until the class has them, so a dead spot costs nothing. Only the newest of each kind matters. */
 let waiting = {}, busy = false, tries = 0, timer = 0, send, online = true;
 if (demo) {
   send = (m) => { if (m.do === 'look') now.look = m.look; parent.postMessage({ phone: m }, location.origin); };
   addEventListener('message', (e) => { if (e.origin === location.origin && e.source === parent) { if (e.data.view) show(e.data.view); if (e.data.press !== undefined) choose(e.data.press); } });
   paint(); show({ s: 'scan' }); parent.postMessage({ phone: { do: 'ready' } }, location.origin);
 } else {
-  const keep = () => { try { sessionStorage.waiting = JSON.stringify(waiting); } catch {} };
+  const at = `/live/${BOOT.room}/`, slot = 'waiting ' + BOOT.room;
+  const keep = () => { try { sessionStorage[slot] = JSON.stringify(waiting); } catch {} };
   const net = () => { const any = Object.keys(waiting).length > 0; $('#net').hidden = online || !(any || tries > 1); $('#net').textContent = waiting.vote ? 'No signal. Your answer is saved and will send itself.' : any ? 'No signal. Saved, and it will send itself.' : 'No signal. Trying again.'; };
   const flush = async () => {
     if (busy) return; const kind = Object.keys(waiting)[0]; if (!kind) return; busy = true; clearTimeout(timer); const m = waiting[kind];
     try {
-      const r = await fetch('/in', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(m), signal: AbortSignal.timeout?.(12000) });
-      if (r.status >= 500) throw 0; if (waiting[kind] === m) delete waiting[kind]; keep(); tries = 0; online = true; busy = false; if (r.ok) show(await r.json()); else if (r.status === 429) show({ ...now, s: 'scan', busy: true }); if (m.do === 'code') connect(); net(); flush();
+      const r = await fetch(at + 'in', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(m), signal: AbortSignal.timeout?.(12000) });
+      if (r.status >= 500) throw 0; if (waiting[kind] === m) delete waiting[kind]; keep(); tries = 0; online = true; busy = false; if (r.ok) show(await r.json()); else if (r.status === 429) show({ ...now, s: 'scan', busy: true }); net(); flush();
     } catch { busy = false; online = false; tries++; net(); timer = setTimeout(flush, Math.min(8000, 700 * 2 ** tries)); }
   };
   send = (m) => { if (m.do === 'act' && !online) return; waiting[m.do] = m; keep(); flush(); };
   let line = null; const connect = () => {
-    line?.close(); if (!now.course) return; // no class yet, so there is nothing to listen to
-    line = new EventSource('/in/live');
-    line.onmessage = (e) => { online = true; tries = 0; show(JSON.parse(e.data)); net(); flush(); };
-    line.onerror = () => { online = false; tries++; net(); if (line.readyState === 2) setTimeout(connect, 4000); };
+    line?.close(); if (now.over) return;
+    line = new EventSource(at + 'phone');
+    line.onmessage = (e) => { online = true; tries = 0; show(JSON.parse(e.data)); if (now.over) line.close(); net(); flush(); };
+    line.onerror = () => { online = false; tries++; net(); if (line.readyState === 2 && !now.over) setTimeout(connect, 4000); };
   };
-  try { waiting = JSON.parse(sessionStorage.waiting || '{}'); } catch {}
-  history.replaceState(null, '', '/join'); // the code in the address has done its job
-  paint(); show(BOOT); connect(); flush();
+  try { waiting = JSON.parse(sessionStorage[slot] || '{}'); } catch {}
+  history.replaceState(null, '', '/' + BOOT.room); // the code in the address has done its job
+  paint(); show(BOOT.view); if (BOOT.code) send({ do: 'code', code: BOOT.code }); connect(); flush();
   addEventListener('online', () => { flush(); connect(); }); addEventListener('pageshow', (e) => e.persisted && connect());
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && line?.readyState !== 1) connect(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !now.over && line?.readyState !== 1) connect(); });
 }
