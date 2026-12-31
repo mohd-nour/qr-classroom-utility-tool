@@ -25,7 +25,8 @@ export function setSound(on) { sound = on; if (on) { ac ??= new AudioContext(); 
 
 /* ---------- the class ---------- */
 const NOBODY = { course: '', phase: null, people: [], here: [], late: [], votes: {}, q: null, counts: null, answered: 0, tint: 0 };
-let S = NOBODY, t = 0, clock = 0, landed = 0, shot = false, shake = false, ticks = 0, called = [], calledFor = 0, hover = null, onAway = () => {}, onShot = () => {}, resting = true;
+const SHOW = 2.2; // seconds the letters stay up before the cheering
+let S = NOBODY, pop = 0, t = 0, clock = 0, landed = 0, shot = false, shake = false, ticks = 0, called = [], calledFor = 0, hover = null, onAway = () => {}, onShot = () => {}, resting = true;
 let room = null, area = { l: 0, r: 0, b: 0 }, W = innerWidth, H = innerHeight;
 const P = new Map();
 function make(who) {
@@ -72,15 +73,16 @@ export function update(v, first = false) {
   const now = new Set(S.here), many = S.here.length - was.here.length > 12; if (!S.here.length) landed = 0;
   for (const p of P.values()) { const on = now.has(p.id), there = p.s !== 'off' && p.s !== 'leave'; if (on && !there) join(p, first || many); if (!on && there) { leave(p); called = called.filter((c) => c !== p.id); note(330, 0, .25); } }
   if (S.phase !== was.phase || S.q?.n !== was.q?.n) phase(was); if (S.phase) grow(); if (first && S.phase) { room.settle(); settle(); } resting = !S.phase;
-  if (S.phase === 'ask') for (const id of S.here) { const p = P.get(id), a = S.votes[id], before = S.q?.n === was.q?.n ? was.votes[id] : undefined; if (a === before) continue; if (a === undefined) { p.arm.to = 0; continue; } p.card.material = a < 0 ? blank : cards[a]; if (!first) { p.arm.v *= .5; jump(p, 2.4); note(scale[(id + a + 1) % 8], 0, .12, .05); } p.arm.to = 1; }
+  if (S.phase === 'ask') for (const id of S.here) { const p = P.get(id), a = S.votes[id], before = S.q?.n === was.q?.n ? was.votes[id] : undefined; if (a === before) continue; if (a === undefined) { p.arm.to = 0; continue; } p.card.material = blank; if (!first) { p.arm.v *= .5; jump(p, 2.4); note(scale[id % 8], 0, .12, .05); } p.arm.to = 1; }
 }
 function phase(was) {
-  shot = false; ticks = 0; clock = 0; endCall(); for (const p of P.values()) { p.arm.to = 0; p.party = 0; }
+  shot = false; ticks = 0; clock = 0; endCall(); for (const p of P.values()) { p.arm.to = 0; p.party = p.show = p.flip = 0; } pop = 0;
   if (S.phase === 'ask') { note(659); note(880, .12); }
-  if (S.phase === 'reveal') { // a right answer is celebrated; an opinion keeps its cards up, and a secret one gives nothing away
-    if (S.q.right === null) { note(659); note(523, .14, .3); if (!S.secret) for (const id of S.here) if (S.votes[id] >= 0) { const p = P.get(id); p.card.material = cards[S.votes[id]]; p.arm.to = 1; } }
+  if (S.phase === 'reveal') { // the cards turn over; then a right answer is celebrated, and an opinion keeps its cards up. A secret vote gives nothing away
+    const turn = !S.secret && was.phase === 'ask', wait = turn ? SHOW : 0; if (turn) for (const id of S.here) if (S.votes[id] >= 0) { const p = P.get(id); p.arm.to = 1; p.flip = 1 + Math.random(); p.show = S.q.right === null ? 0 : SHOW + Math.random() * .2; }
+    if (S.q.right === null) { note(659); note(523, .14, .3); if (!S.secret && !turn) for (const id of S.here) if (S.votes[id] >= 0) { const p = P.get(id); p.card.material = cards[S.votes[id]]; p.arm.to = 1; } }
     else if (!S.counts?.[S.q.right]) { note(392); note(330, .16, .35); } // nobody got it, so nobody cheers
-    else { for (const id of S.here) P.get(id).party = S.secret || S.votes[id] === S.q.right ? .1 + Math.random() * .5 : 0; if (was.phase === 'ask') confetti(); [523, 659, 784, 1047].forEach((n, k) => note(n, k * .1, .3)); }
+    else { for (const id of S.here) P.get(id).party = S.secret || S.votes[id] === S.q.right ? wait + .1 + Math.random() * .5 : 0; if (was.phase === 'ask') pop = wait + .01; }
   }
 }
 export function act({ act: kind, id }) { const p = P.get(id); if (!p || p.s !== 'on') return; if (kind === 'wave') { p.wave = 1.9; note(988, 0, .14); } else { jump(p, 5); note(659, 0, .14); } }
@@ -97,15 +99,16 @@ const confetti = () => bits.forEach((b) => { const { X } = room.plan, k = crowd(
 function pose(p, dt) {
   const walking = p.s === 'walk' || p.s === 'leave', w = walking ? Math.sin(p.d * 3.4) : 0, desk = p.s === 'on' ? 1 - clamp(p.jy * 3) : 0; p.rest = lerp(p.rest ?? desk, desk, 1 - Math.exp(-dt * 12)); p.sq.to = 1; p.sq.step(dt); p.arm.step(dt);
   if (p.vy || p.jy > 0) { p.jy += p.vy * dt; p.vy -= 15 * dt; if (p.jy <= 0) { p.jy = p.vy = 0; p.sq.v = .9; } }
-  if (p.party > 0 && (p.party -= dt) <= 0) { jump(p, 3.2 + Math.random() * 1.2); p.party = clock < 6 ? .75 + Math.random() * .3 : 0; } if (p.wave > 0) p.wave -= dt;
-  const up = clamp(p.arm.v, 0, 1.2); p.cheer = lerp(p.cheer ?? 0, S.phase === 'reveal' && p.party > 0 ? 1 : 0, 1 - Math.exp(-dt * 10)); const wv = p.wave > 0 ? clamp(p.wave * 4) : 0, sw = Math.sin(t * 12) * .3;
+  if (p.party > 0 && (p.party -= dt) <= 0) { jump(p, 3.2 + Math.random() * 1.2); p.party = clock < 8 ? .75 + Math.random() * .3 : 0; } if (p.wave > 0) p.wave -= dt;
+  if (p.show > 0 && (p.show -= dt) <= 0) p.arm.to = 0; if (p.flip > 0) { p.flip -= dt * 3; if (p.flip < .5 && S.votes[p.id] >= 0) p.card.material = cards[S.votes[p.id]]; }
+  const up = clamp(p.arm.v, 0, 1.2); p.cheer = lerp(p.cheer ?? 0, S.phase === 'reveal' && p.party > 0 && !(p.show > 0) ? 1 : 0, 1 - Math.exp(-dt * 10)); const wv = p.wave > 0 ? clamp(p.wave * 4) : 0, sw = Math.sin(t * 12) * .3;
   p.body.position.y = p.jy + clamp(up) * .15 + (walking ? Math.abs(w) * .08 : 0); p.body.scale.set(2 - p.sq.v, p.sq.v * p.tall * (1 + Math.sin(t * 2 + p.seed) * .007), 2 - p.sq.v); p.body.rotation.x = walking ? .1 : 0;
   // both hands hold the card in front of the chest
   p.legL.rotation.x = w * .85; p.legR.rotation.x = -w * .85; const hold = clamp(up), low = p.rest * (1 - Math.max(p.cheer, wv));
-  p.armL.rotation.set(lerp(-w * .8 - 1.15 * p.rest * (1 - p.cheer), -1.5, hold), 0, lerp(lerp(-.2, .12, p.rest) - p.cheer * 2.45, -.1, hold)); p.armL.position.z = p.armR.position.z = hold * .17; p.armR.rotation.set(lerp(w * .8 - 1.15 * low, -1.5, hold), 0, lerp(lerp(.2, -.12, low) + Math.max(p.cheer * 2.35, wv * (2.2 + sw)), .1, hold));
+  p.armL.rotation.set(lerp(-w * .8 - .95 * p.rest * (1 - p.cheer), -1.2, hold), 0, lerp(lerp(-.2, .12, p.rest) - p.cheer * 2.45, -.1, hold)); p.armL.position.z = p.armR.position.z = hold * .17; p.armR.rotation.set(lerp(w * .8 - .95 * low, -1.2, hold), 0, lerp(lerp(.2, -.12, low) + Math.max(p.cheer * 2.35, wv * (2.2 + sw)), .1, hold));
   p.gaze.step(dt); p.nod.step(dt);
   p.head.rotation.set(up * -.04 + p.nod.v, walking ? 0 : (Math.sin(t * .5 + p.seed * 2) * .12 + p.gaze.v) * (1 - p.cheer), walking ? w * .05 : Math.sin(t * .7 + p.seed) * .04 + wv * .09);
-  p.card.visible = up > .06; p.card.position.set(0, lerp(.5, .87, up), .56); p.card.scale.setScalar(clamp(up * 1.2, .01, 1.06)); p.card.rotation.set(-.16, 0, Math.sin(t * 1.8 + p.seed) * .03);
+  p.card.visible = up > .06; p.card.position.set(0, lerp(.45, .74, up), .54); p.card.scale.setScalar(clamp(up * 1.2, .01, 1)); if (p.flip > 0 && p.flip < 1) p.card.scale.x *= Math.max(.02, Math.abs(Math.cos(p.flip * Math.PI))); p.card.rotation.set(-.16, 0, Math.sin(t * 1.8 + p.seed) * .03);
   p.mood(p.cheer > .3 || wv > .2 || p.jy > .05 || p.s === 'hop' || S.phase === 'photo' && p.s === 'on' || p.s === 'on' && Math.sin(t * .21 + p.seed * 3) > .3, blinkAt(t, p.seed));
 }
 function move(p, dt) {
@@ -145,7 +148,7 @@ function fidget(dt) {
   if (what < .55) { p.gaze.to = (Math.random() < .5 ? -1 : 1) * (.5 + Math.random() * .35); p.idle = .8 + Math.random() * 1.4; } else if (what < .8) { p.nod.v = .02; p.nod.d = 3.2; } else if (what < .93 || p.arm.to) jump(p, 2.1); else p.wave = 1.1;
 }
 function tick(dt) {
-  t += dt; clock += dt; room.move(dt); frame(); fidget(dt); for (const k in view) view[k].step(dt);
+  t += dt; clock += dt; if (pop > 0 && (pop -= dt) <= 0) { confetti(); [523, 659, 784, 1047].forEach((n, k) => note(n, k * .1, .3)); } room.move(dt); frame(); fidget(dt); for (const k in view) view[k].step(dt);
   for (const p of P.values()) { if (p.s !== 'off') { move(p, dt); pose(p, dt); } }
   bits.forEach((b) => { if (b.p.y > .03) { b.v.y = Math.max(b.v.y - 3 * dt, -2.6); b.p.addScaledVector(b.v, dt); b.p.x += Math.sin(t * 3 + b.r) * dt * .6; b.r += dt * 4; } });
   if (calledFor > 0 && (calledFor -= dt) <= 0) endCall();
@@ -161,10 +164,10 @@ function snap() { // copy the class out of the picture that was just drawn
 const mini = new T.Scene(), eye = new T.PerspectiveCamera(24, 1.6, .5, 100), jobs = [], heads = new Map(), miniSun = lights(mini, env, 1024); let model = null;
 function develop({ to, w, h, people, tint, look }) {
   const k = Math.min(2, devicePixelRatio), pw = Math.min(ren.domElement.width, w * k) | 0, ph = Math.min(ren.domElement.height, h * k) | 0, group = new T.Group(); let place = null; mini.add(group); eye.aspect = w / h;
-  if (look) { mini.background = new T.Color(HUES[tint]?.wall ?? '#ddd'); model ??= person({ ...look }); model.wear(look); model.mood(true); group.add(model.root); miniSun(1, 1); eye.position.set(.25, 1.4, 3.6); eye.lookAt(0, 1.28, 0); }
+  if (look) { mini.background = new T.Color(HUES[tint]?.wall ?? '#ddd'); model ??= person({ ...look }); model.wear(look); model.mood(true); group.add(model.root); miniSun(1, 1); eye.position.set(.2, 1.44, 3.3); eye.lookAt(0, 1.33, 0); }
   else {
     mini.background = null; const pl = plan(people.length, w / h), c = crowd(pl.rows), far = Math.max((pl.X * 2 + 1.4) / eye.aspect, c.tall + 1.3) / 2 / slope + 1.4; place = hall(pl, tint, pl.rows); group.add(place.group); miniSun(pl.X, pl.rows);
-    people.forEach((x, i) => { const p = person({ ...x }, i), s = pl.seats[(i * 7 + 3) % pl.n] ?? pl.seats[i], q = pl.n % 7 ? s : pl.seats[i]; p.root.position.set(q.x, q.y, q.z); p.root.rotation.y = q.face; p.sit(true); p.mood(i * 7 % 5 < 3); p.head.rotation.set(0, Math.sin(i * 3.1) * .22, Math.sin(i * 1.7) * .06); p.armL.rotation.set(-1.15, 0, .12); p.armR.rotation.set(-1.15, 0, -.12); group.add(p.root); });
+    people.forEach((x, i) => { const p = person({ ...x }, i), s = pl.seats[(i * 7 + 3) % pl.n] ?? pl.seats[i], q = pl.n % 7 ? s : pl.seats[i]; p.root.position.set(q.x, q.y, q.z); p.root.rotation.y = q.face; p.sit(true); p.mood(i * 7 % 5 < 3); p.head.rotation.set(0, Math.sin(i * 3.1) * .22, Math.sin(i * 1.7) * .06); p.armL.rotation.set(-.95, 0, .12); p.armR.rotation.set(-.95, 0, -.12); group.add(p.root); });
     eye.position.set(0, c.y / 2 + far * Math.sin(slopeOf), far * Math.cos(slopeOf) - c.z * .25); eye.lookAt(0, c.y / 2 + .25, -c.z / 2); eye.updateProjectionMatrix(); eye.updateMatrixWorld();
     mini.updateMatrixWorld(); const top = place.clock.getWorldPosition(tmp); top.y += .7; place.clock.visible = top.project(eye).y < 1; // no half clocks
   }

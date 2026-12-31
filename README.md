@@ -10,7 +10,7 @@ Students scan one code and walk into a lecture hall that grows as the class arri
 
 1. **The teacher pastes the class list** and opens the class on the projector.
 2. **Students scan the code** and pick their name the first time. After that, their phone is remembered and one scan is enough.
-3. **Each student walks in and takes a seat.** The hall adds rows as people arrive. A selfie can choose the hair, glasses and top of their figure. The photo is read on the phone and never leaves it.
+3. **Each student walks in and takes a seat.** The hall adds rows as people arrive. Everyone has a face of their own, and can change its eyes, eyebrows, nose, mouth and shape. A selfie can choose the hair, glasses and top. The photo is read on the phone and never leaves it.
 4. **The teacher takes the class photo.** Everyone in it is here, and whoever is missing is listed beside it.
 
 <img src="docs/photo.webp" alt="The finished class photo, with 25 of 26 here and one student listed as away">
@@ -25,11 +25,11 @@ If a student has no device at all, the teacher taps their name on the class list
 
 ## Ask the class
 
-<img src="docs/vote.webp" alt="Students hold up cards with their answers. The panel counts each answer and lists who has not answered yet, and a student's phone shows the same question">
+<img src="docs/vote.webp" alt="Students hold up cards with a question mark. The panel lists who has not answered yet, and a student's phone shows the same question">
 
-The code has already let everyone in, so a question appears on every phone and laptop at once. Students hold up a card with their answer, and the teacher sees who has not answered yet. Answers can change until the teacher shows the right one.
+The code has already let everyone in, so a question appears on every phone and laptop at once. Students who have answered hold up a card with a question mark, and the teacher sees who has not answered yet. Nobody sees a letter or a count, so nobody copies the crowd. When the teacher shows the answer, the cards turn over and the counts appear.
 
-For a **secret vote**, the cards show a question mark, and the count for each answer appears only at the end. Nobody can see who chose what, including the teacher, and it is never saved.
+For a **secret vote**, only the counts appear at the end. The cards never turn over, nobody can see who chose what, including the teacher, and it is never saved.
 
 ## Scanning for a friend
 
@@ -41,7 +41,7 @@ For a **secret vote**, the cards show a question mark, and the count for each an
 
 ## Made for a bad connection
 
-The 3D hall is drawn only on the teacher's screen. A student's phone loads one page of about 13 KB, with no 3D and no fonts to download. If the signal drops, the phone keeps the answer and sends it when the signal returns.
+The hall is drawn only on the teacher's screen. A student's phone loads one page of about 15 KB, with a flat drawing of their figure, and can join and vote straight away. The same figure in 3D arrives afterwards, about 160 KB, and is kept for next time. A phone that is saving data or on a very slow connection stays with the drawing. If the signal drops, the phone keeps the answer and sends it when the signal returns.
 
 ## Run it
 
@@ -72,9 +72,11 @@ node --test
 | [`server.js`](server.js) | Serves the pages, saves each class in a small file and keeps every screen up to date |
 | [`web/room.js`](web/room.js) | The rules: codes, names, votes and attendance |
 | [`web/hall.js`](web/hall.js) | The lecture hall and how it grows |
-| [`web/people.js`](web/people.js) | The students, their hair and their clothes |
+| [`web/people.js`](web/people.js) | The people in the hall, their hair and their clothes |
 | [`web/wall.js`](web/wall.js) | Who walks, sits, votes and cheers, and the class photo |
 | [`web/app.js`](web/app.js) | The teacher's buttons and lists |
+| [`web/face.js`](web/face.js) | Every eye, eyebrow, mouth and head shape |
+| [`web/me.js`](web/me.js) | The student's own figure in 3D |
 | [`web/student.js`](web/student.js) | The student's page and the selfie |
 | [`web/demo.js`](web/demo.js) | The pretend class, using the same rules without a server |
 

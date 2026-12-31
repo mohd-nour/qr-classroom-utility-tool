@@ -71,7 +71,7 @@ export function start({ port = 4200, data = path.join(HERE, 'data'), publicUrl =
   const home = files.get('/index.html').raw.toString().replace('<html lang="en">', '<html lang="en" data-live>');
   const only = (html) => [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => ` 'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`).join('');
   const homeGuard = guard(only(home));
-  const student = files.get('/student.html').raw.toString().replace('<script src="student.js"></script>', () => `<script>const BOOT=/*boot*/null</script><script>${files.get('/student.js').raw}</script>`); // one request instead of two
+  const student = files.get('/student.html').raw.toString().replace('<script src="face.js"></script><script src="student.js"></script>', () => `<script>const BOOT=/*boot*/null</script><script>${files.get('/face.js').raw}</script><script>${files.get('/student.js').raw}</script>`); // one request instead of three
   const page = (req, res, html, headers = {}) => {
     const zip = /\bgzip\b/.test(req.headers['accept-encoding'] ?? ''), body = zip ? zlib.gzipSync(html) : Buffer.from(html);
     res.writeHead(200, { 'content-type': TYPES['.html'], 'cache-control': 'no-store', 'content-length': body.length, ...(html === home ? homeGuard : guard(only(html))), ...(zip && { 'content-encoding': 'gzip' }), ...headers }).end(body);

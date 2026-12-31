@@ -3,7 +3,7 @@ export const CODE_MS = 8000; // a new code this often
 export const FRESH_MS = 32000; // and each one works this long, so a slow phone still gets in
 export const TYPE_MS = 30000, TYPE_FRESH_MS = 90000; // codes that are typed, not scanned, stay up longer
 export const MAX_NAMES = 120;
-export const LOOK = { hair: 9, hc: 6, glasses: 3, coat: 10, tone: 6, wear: 4 };
+export const LOOK = { hair: 9, hc: 6, glasses: 3, coat: 10, tone: 6, wear: 4, head: 4, eyes: 8, brow: 6, nose: 5, mouth: 6 };
 export const HALLS = 6; // colours a class can choose from
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -11,7 +11,7 @@ const pick = (n) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 const text = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max).replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, ''); // never half an emoji
 const names = (list) => (Array.isArray(list) ? list : []).map((n) => text(n, 40)).filter(Boolean).slice(0, MAX_NAMES);
 export const newLook = () => ({ hair: [0, 1, 2, 3, 6, 7][pick(6)], // a scarf or a cap is something people choose for themselves
-  hc: pick(3), glasses: pick(4) ? 0 : 1 + pick(2), coat: pick(10), tone: 2, wear: pick(4) }); // the same skin for everyone until they choose their own
+  hc: pick(3), glasses: pick(4) ? 0 : 1 + pick(2), coat: pick(10), tone: 2, wear: pick(4), head: pick(4), eyes: pick(8), brow: pick(6), nose: pick(5), mouth: pick(6) }); // the same skin for everyone until they choose their own
 const cleanLook = (l) => l && Object.keys(LOOK).every((k) => Number.isInteger(l[k]) && l[k] >= 0 && l[k] < LOOK[k])
   ? Object.fromEntries(Object.keys(LOOK).map((k) => [k, l[k]])) : null;
 
@@ -23,7 +23,7 @@ export class Room {
   }
 
   constructor(data) {
-    this.d = data; for (const s of data.students) s.look = cleanLook({ wear: 0, ...s.look }) ?? newLook();
+    this.d = data; for (const s of data.students) s.look = cleanLook({ ...newLook(), wear: 0, ...s.look }) ?? newLook();
     this.keys = new Map(); // every code shown in this class, and until when it works
     this.key = ''; this.rolledAt = 0;
     this.guests = new Set(); // phones that scanned a working code but have no name yet
@@ -150,8 +150,8 @@ export class Room {
   wallView() {
     const L = this.live, base = { id: this.d.id, course: this.d.course, tint: this.d.tint ?? 0, by: this.byLink ? 'link' : 'code', people: this.people.map(({ id, name, look, phone }) => ({ id, name, look, phone: !!phone })), questions: this.d.questions };
     if (!L) return { ...base, phase: null, here: [], late: [], votes: {}, q: null };
-    const open = L.phase === 'ask', cards = open && L.secret ? Object.fromEntries(Object.keys(L.votes).map((id) => [id, -1])) : { ...L.votes };
-    return { ...base, at: this.session.at, key: this.key, phase: L.phase, here: Object.entries(this.session.here).sort((a, b) => a[1] - b[1]).map(([id]) => +id), late: Object.keys(L.late).map(Number), q: L.q, secret: L.secret, votes: cards, counts: open ? (L.secret ? null : this.counts()) : L.counts ?? null, answered: open ? Object.keys(L.votes).length : L.answered ?? 0 };
+    const open = L.phase === 'ask', cards = open ? Object.fromEntries(Object.keys(L.votes).map((id) => [id, -1])) : { ...L.votes }; // until the answer is shown, the wall only learns who answered, so nobody copies the crowd
+    return { ...base, at: this.session.at, key: this.key, phase: L.phase, here: Object.entries(this.session.here).sort((a, b) => a[1] - b[1]).map(([id]) => +id), late: Object.keys(L.late).map(Number), q: L.q, secret: L.secret, votes: cards, counts: open ? null : L.counts ?? null, answered: open ? Object.keys(L.votes).length : L.answered ?? 0 };
   }
 
   /* ---- records ---- */
